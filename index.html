@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家庭财务仪表盘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #17171a;
+    --surface2: #1e1e23;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0ede8;
+    --muted: #7a7880;
+    --muted2: #4a4850;
+    --accent: #c8f04a;
+    --accent2: #7dd3fc;
+    --accent3: #f0a96a;
+    --danger: #f87171;
+    --success: #86efac;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Noto Sans SC', sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Setup Screen ── */
+  #setup-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: var(--bg);
+  }
+  .setup-card {
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 2.5rem;
+  }
+  .setup-logo {
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin-bottom: 0.25rem;
+    letter-spacing: -1px;
+  }
+  .setup-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 2rem;
+  }
+  .setup-step {
+    margin-bottom: 1.25rem;
+  }
+  .setup-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-num {
+    width: 18px; height: 18px;
+    background: var(--accent);
+    color: #0f0f11;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+  }
+  .setup-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .setup-input:focus { border-color: var(--accent); }
+  .setup-hint {
+    font-size: 11px;
+    color: var(--muted2);
+    margin-top: 5px;
+    line-height: 1.5;
+  }
+  .setup-hint a { color: var(--accent2); text-decoration: none; }
+  .setup-hint a:hover { text-decoration: underline; }
+  .btn-primary {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: #0f0f11;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 1.5rem;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn-primary:hover { opacity: .88; }
+  .btn-primary:active { transform: scale(.98); }
+  .setup-error {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 10px;
+    display: none;
+  }
+
+  /* ── App Layout ── */
+  #app { display: none; }
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(15,15,17,.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .sync-status {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sync-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+  .sync-dot.syncing { background: var(--accent3); animation: pulse 1s infinite; }
+  .sync-dot.error { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .btn-icon {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 13px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all .2s;
+    font-family: var(--sans);
+  }
+  .btn-icon:hover { color: var(--text); border-color: var(--border2); }
+
+  /* ── Nav Tabs ── */
+  .nav-tabs {
+    display: flex;
+    gap: 2px;
+    padding: 1rem 1.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-tab {
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all .2s;
+    user-select: none;
+  }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Main Content ── */
+  .main { padding: 1.5rem; max-width: 1000px; margin: 0 auto; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── Metric Cards ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-line, var(--border));
+  }
+  .metric-card.accent1::before { background: var(--accent); }
+  .metric-card.accent2::before { background: var(--accent2); }
+  .metric-card.accent3::before { background: var(--accent3); }
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 8px;
+  }
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -1px;
+  }
+  .metric-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: var(--mono);
+  }
+  .metric-sub.up { color: var(--success); }
+  .metric-sub.down { color: var(--danger); }
+
+  /* ── Charts ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  @media(max-width:640px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .chart-title {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 1rem;
+  }
+  .chart-wrap { position: relative; height: 200px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── Goals ── */
+  .goal-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 10px;
+  }
+  .goal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+  .goal-name { font-weight: 500; font-size: 14px; }
+  .goal-nums { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+  .goal-pct { font-size: 18px; font-weight: 500; color: var(--accent); font-family: var(--mono); }
+  .progress-track {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width .6s cubic-bezier(.4,0,.2,1);
+  }
+  .goal-delete {
+    background: none;
+    border: none;
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 0 4px;
+    line-height: 1;
+    transition: color .2s;
+  }
+  .goal-delete:hover { color: var(--danger); }
+
+  /* ── Records Table ── */
+  .records-table { width: 100%; border-collapse: collapse; }
+  .records-table th {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .records-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .records-table tr:last-child td { border-bottom: none; }
+  .records-table tr:hover td { background: var(--surface2); }
+  .cat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+  .cat-cash { background: rgba(134,239,172,.1); color: var(--success); }
+  .cat-fund { background: rgba(125,211,252,.1); color: var(--accent2); }
+  .amount-val { font-family: var(--mono); }
+  .btn-del-record {
+    background: none;
+    border: none;
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 14px;
+    transition: color .2s;
+  }
+  .btn-del-record:hover { color: var(--danger); }
+
+  /* ── Forms ── */
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .form-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 1.25rem;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media(max-width:500px) { .form-row { grid-template-columns: 1fr; } }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-label { font-size: 11px; color: var(--muted); }
+  .form-control {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  .form-control:focus { border-color: var(--accent); }
+  .form-control option { background: var(--surface2); }
+  .btn-submit {
+    background: var(--accent);
+    color: #0f0f11;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 20px;
+    cursor: pointer;
+    transition: opacity .2s;
+  }
+  .btn-submit:hover { opacity: .85; }
+
+  /* ── Import ── */
+  .drop-zone {
+    border: 1px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 2.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    color: var(--muted);
+  }
+  .drop-zone:hover { border-color: var(--accent); color: var(--text); }
+  .drop-icon { font-size: 32px; margin-bottom: 8px; }
+  .drop-text { font-size: 13px; }
+  .drop-sub { font-size: 11px; color: var(--muted2); margin-top: 4px; }
+  .code-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+    margin: 12px 0;
+  }
+  .import-result {
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    margin-top: 10px;
+    display: none;
+  }
+  .import-result.ok { background: rgba(134,239,172,.08); color: var(--success); border: 1px solid rgba(134,239,172,.2); }
+  .import-result.err { background: rgba(248,113,113,.08); color: var(--danger); border: 1px solid rgba(248,113,113,.2); }
+
+  /* ── Quarter selector ── */
+  .section-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+  .section-title-sm { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .qtr-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 10px;
+    outline: none;
+  }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center;
+    padding: 3rem;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--text);
+    opacity: 0;
+    transition: opacity .3s;
+    z-index: 999;
+    font-family: var(--mono);
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── Loading overlay ── */
+  #loading {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">正在加载...</div>
+</div>
+
+<!-- Setup Screen -->
+<div id="setup-screen" style="display:none">
+  <div class="setup-card">
+    <div class="setup-logo">fin//</div>
+    <div class="setup-sub">家庭财务仪表盘 · 首次配置</div>
+
+    <div class="setup-step">
+      <div class="setup-label">
+        <span class="step-num">1</span>
+        创建 GitHub Personal Access Token
+      </div>
+      <div class="setup-hint">
+        访问 <a href="https://github.com/settings/tokens/new" target="_blank">github.com/settings/tokens/new</a>
+        → 勾选 <strong style="color:var(--accent)">gist</strong> 权限 → 生成并复制 Token
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-label">
+        <span class="step-num">2</span>
+        粘贴 Token（两人使用同一个即可）
+      </div>
+      <input type="password" class="setup-input" id="input-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+      <div class="setup-hint">Token 仅存储在本地浏览器，不会上传到任何服务器</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-label">
+        <span class="step-num">3</span>
+        你的姓名（区分两人记录）
+      </div>
+      <input type="text" class="setup-input" id="input-name" placeholder="如：小明 / 小红">
+    </div>
+
+    <button class="btn-primary" onclick="initApp()">开始使用 →</button>
+    <div class="setup-error" id="setup-error"></div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app">
+  <header class="app-header">
+    <div class="logo">fin//</div>
+    <div class="header-right">
+      <div class="sync-status">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-text">已同步</span>
+      </div>
+      <button class="btn-icon" onclick="manualSync()">↻ 同步</button>
+      <button class="btn-icon" onclick="resetConfig()">退出</button>
+    </div>
+  </header>
+
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="switchTab('overview')">季度概览</div>
+    <div class="nav-tab" onclick="switchTab('goals')">年度目标</div>
+    <div class="nav-tab" onclick="switchTab('records')">月度记录</div>
+    <div class="nav-tab" onclick="switchTab('import')">导入数据</div>
+  </div>
+
+  <div class="main">
+
+    <!-- 季度概览 -->
+    <div id="tab-overview" class="tab-pane active">
+      <div class="metrics-grid">
+        <div class="metric-card accent1">
+          <div class="metric-label">家庭总资产</div>
+          <div class="metric-value" id="m-total">¥0</div>
+          <div class="metric-sub" id="m-change">——</div>
+        </div>
+        <div class="metric-card accent2">
+          <div class="metric-label">现金 / 存款</div>
+          <div class="metric-value" id="m-cash">¥0</div>
+          <div class="metric-sub" id="m-cash-pct">占比 —%</div>
+        </div>
+        <div class="metric-card" style="--accent-line:var(--accent2)">
+          <div class="metric-label">股票 / 基金</div>
+          <div class="metric-value" id="m-fund">¥0</div>
+          <div class="metric-sub" id="m-fund-pct">占比 —%</div>
+        </div>
+        <div class="metric-card accent3">
+          <div class="metric-label">当前季度</div>
+          <div class="metric-value" id="m-quarter">Q—</div>
+          <div class="metric-sub" id="m-qtotal">共 — 季度</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">资产分布</div>
+          <div class="legend" id="pie-legend"></div>
+          <div class="chart-wrap"><canvas id="pieChart" role="img" aria-label="资产类别分布饼图"></canvas></div>
+        </div>
+        <div class="chart-card" style="grid-column: span 1">
+          <div class="chart-title">季度趋势</div>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#86efac"></div>现金/存款</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#7dd3fc"></div>股票/基金</div>
+          </div>
+          <div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="季度趋势折线图"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="section-toolbar">
+          <div class="chart-title" style="margin-bottom:0">双方资产对比</div>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#86efac"></div>现金</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#7dd3fc"></div>基金</div>
+          </div>
+        </div>
+        <div style="height:12px"></div>
+        <div class="chart-wrap" style="height:180px"><canvas id="barChart" role="img" aria-label="双方资产对比柱状图"></canvas></div>
+      </div>
+    </div>
+
+    <!-- 年度目标 -->
+    <div id="tab-goals" class="tab-pane">
+      <div class="form-card">
+        <div class="form-title">添加年度目标</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">目标名称</label>
+            <input class="form-control" id="g-name" placeholder="如：年底资产达到100万">
+          </div>
+          <div class="form-group">
+            <label class="form-label">目标金额（元）</label>
+            <input class="form-control" id="g-target" type="number" placeholder="1000000">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">当前金额（元）</label>
+            <input class="form-control" id="g-current" type="number" placeholder="600000">
+          </div>
+          <div class="form-group" style="justify-content:flex-end">
+            <label class="form-label">&nbsp;</label>
+            <button class="btn-submit" onclick="addGoal()">+ 添加目标</button>
+          </div>
+        </div>
+      </div>
+      <div id="goals-list"></div>
+    </div>
+
+    <!-- 月度记录 -->
+    <div id="tab-records" class="tab-pane">
+      <div class="form-card">
+        <div class="form-title">新增月度资产记录</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">月份</label>
+            <input class="form-control" id="r-month" type="month">
+          </div>
+          <div class="form-group">
+            <label class="form-label">记录人</label>
+            <input class="form-control" id="r-person" placeholder="自动填入你的姓名" readonly>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">资产类别</label>
+            <select class="form-control" id="r-cat">
+              <option>现金/存款</option>
+              <option>股票/基金</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">金额（元）</label>
+            <input class="form-control" id="r-amount" type="number" placeholder="50000">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label class="form-label">备注（可选）</label>
+          <input class="form-control" id="r-note" placeholder="如：工资、定投、年终奖...">
+        </div>
+        <button class="btn-submit" onclick="addRecord()">保存记录</button>
+      </div>
+
+      <div class="chart-card">
+        <div class="section-toolbar">
+          <div class="chart-title" style="margin-bottom:0">历史记录</div>
+        </div>
+        <div style="height:12px"></div>
+        <div id="records-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th>记录人</th>
+                <th>类别</th>
+                <th>金额</th>
+                <th>备注</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 导入数据 -->
+    <div id="tab-import" class="tab-pane">
+      <div class="form-card">
+        <div class="form-title">CSV 格式说明</div>
+        <div style="color:var(--muted);font-size:13px;margin-bottom:8px">第一行为表头，格式如下：</div>
+        <div class="code-block">月份,记录人,类别,金额,备注<br>2025-01,小明,现金/存款,200000,工资存款<br>2025-01,小红,股票/基金,80000,基金定投<br>2025-02,小明,现金/存款,215000,</div>
+        <div style="color:var(--muted);font-size:12px">类别只能填写：<span style="color:var(--accent)">现金/存款</span> 或 <span style="color:var(--accent2)">股票/基金</span></div>
+      </div>
+
+      <div class="form-card">
+        <div class="form-title">上传 CSV 文件</div>
+        <div class="drop-zone" onclick="document.getElementById('csv-file').click()" id="drop-zone">
+          <div class="drop-icon">⬆</div>
+          <div class="drop-text">点击选择文件，或将 CSV 拖入此区域</div>
+          <div class="drop-sub">支持 .csv 格式，UTF-8 编码</div>
+        </div>
+        <input type="file" id="csv-file" accept=".csv" style="display:none" onchange="importCSV(this)">
+        <div class="import-result" id="import-result"></div>
+      </div>
+
+      <div class="form-card">
+        <div class="form-title">下载模板</div>
+        <div style="color:var(--muted);font-size:13px;margin-bottom:12px">下载标准模板，填写完成后直接导入</div>
+        <button class="btn-submit" onclick="downloadTemplate()">↓ 下载 CSV 模板</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────
+let TOKEN = '', GIST_ID = '', USERNAME = '';
+let db = { records: [], goals: [] };
+let pieChart, trendChart, barChart;
+const GIST_FILENAME = 'family-finance-data.json';
+
+// ─── Init ─────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  TOKEN = localStorage.getItem('ff_token') || '';
+  GIST_ID = localStorage.getItem('ff_gist_id') || '';
+  USERNAME = localStorage.getItem('ff_username') || '';
+
+  if (TOKEN && USERNAME) {
+    hide('loading');
+    hide('setup-screen');
+    show('app');
+    document.getElementById('r-person').value = USERNAME;
+    setMonth();
+    await loadData();
+    renderAll();
+  } else {
+    hide('loading');
+    show('setup-screen');
+  }
+});
+
+async function initApp() {
+  const token = document.getElementById('input-token').value.trim();
+  const name = document.getElementById('input-name').value.trim();
+  const errEl = document.getElementById('setup-error');
+  errEl.style.display = 'none';
+
+  if (!token || !name) { showErr('请填写 Token 和姓名'); return; }
+  if (!token.startsWith('gh')) { showErr('Token 格式不正确，应以 gh 开头'); return; }
+
+  showErr('');
+  document.querySelector('.btn-primary').textContent = '连接中...';
+
+  try {
+    // Try to find existing gist or create one
+    const gistId = await findOrCreateGist(token);
+    TOKEN = token;
+    GIST_ID = gistId;
+    USERNAME = name;
+    localStorage.setItem('ff_token', token);
+    localStorage.setItem('ff_gist_id', gistId);
+    localStorage.setItem('ff_username', name);
+
+    hide('setup-screen');
+    show('app');
+    document.getElementById('r-person').value = name;
+    setMonth();
+    await loadData();
+    renderAll();
+  } catch(e) {
+    document.querySelector('.btn-primary').textContent = '开始使用 →';
+    showErr('连接失败：' + (e.message || '请检查 Token 是否有 gist 权限'));
+  }
+  function showErr(msg) {
+    errEl.textContent = msg;
+    errEl.style.display = msg ? 'block' : 'none';
+  }
+}
+
+async function findOrCreateGist(token) {
+  // List gists to find existing one
+  const res = await fetch('https://api.github.com/gists', {
+    headers: { Authorization: 'token ' + token, Accept: 'application/vnd.github+json' }
+  });
+  if (!res.ok) throw new Error('Token 无效或无 gist 权限');
+  const gists = await res.json();
+  const existing = gists.find(g => g.files[GIST_FILENAME]);
+  if (existing) return existing.id;
+
+  // Create new gist
+  const create = await fetch('https://api.github.com/gists', {
+    method: 'POST',
+    headers: {
+      Authorization: 'token ' + token,
+      'Content-Type': 'application/json',
+      Accept: 'application/vnd.github+json'
+    },
+    body: JSON.stringify({
+      description: '家庭财务仪表盘数据',
+      public: false,
+      files: {
+        [GIST_FILENAME]: { content: JSON.stringify({ records: [], goals: [] }, null, 2) }
+      }
+    })
+  });
+  if (!create.ok) throw new Error('创建 Gist 失败');
+  const gist = await create.json();
+  return gist.id;
+}
+
+async function loadData() {
+  setSyncing(true);
+  try {
+    const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+      headers: { Authorization: 'token ' + TOKEN, Accept: 'application/vnd.github+json' }
+    });
+    if (!res.ok) throw new Error();
+    const gist = await res.json();
+    const raw = gist.files[GIST_FILENAME]?.content || '{}';
+    db = JSON.parse(raw);
+    if (!db.records) db.records = [];
+    if (!db.goals) db.goals = [];
+    setSyncing(false, true);
+  } catch {
+    setSyncing(false, false);
+    toast('加载失败，使用本地缓存');
+    const local = localStorage.getItem('ff_db');
+    if (local) db = JSON.parse(local);
+  }
+}
+
+async function saveData() {
+  setSyncing(true);
+  localStorage.setItem('ff_db', JSON.stringify(db));
+  try {
+    const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'token ' + TOKEN,
+        'Content-Type': 'application/json',
+        Accept: 'application/vnd.github+json'
+      },
+      body: JSON.stringify({
+        files: { [GIST_FILENAME]: { content: JSON.stringify(db, null, 2) } }
+      })
+    });
+    if (!res.ok) throw new Error();
+    setSyncing(false, true);
+    toast('已同步到云端 ✓');
+  } catch {
+    setSyncing(false, false);
+    toast('同步失败，数据已保存在本地');
+  }
+}
+
+async function manualSync() {
+  await loadData();
+  renderAll();
+  toast('数据已刷新');
+}
+
+function resetConfig() {
+  if (!confirm('确认退出？本地配置将被清除')) return;
+  localStorage.removeItem('ff_token');
+  localStorage.removeItem('ff_gist_id');
+  localStorage.removeItem('ff_username');
+  location.reload();
+}
+
+// ─── Sync UI ─────────────────────────────────────────────────
+function setSyncing(syncing, success) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-text');
+  dot.className = 'sync-dot' + (syncing ? ' syncing' : success === false ? ' error' : '');
+  txt.textContent = syncing ? '同步中' : success === false ? '同步失败' : '已同步';
+}
+
+// ─── Tabs ─────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'overview') setTimeout(renderCharts, 50);
+}
+
+// ─── Data Helpers ─────────────────────────────────────────────
+function getQuarter(m) {
+  const d = new Date(m + '-01');
+  return { y: d.getFullYear(), q: Math.ceil((d.getMonth() + 1) / 3) };
+}
+function qKey(m) { const {y,q} = getQuarter(m); return `${y}-Q${q}`; }
+
+function aggregateByQuarter() {
+  const map = {};
+  db.records.forEach(r => {
+    const k = qKey(r.month);
+    if (!map[k]) map[k] = { key: k, cash: 0, fund: 0, total: 0 };
+    if (r.cat === '现金/存款') map[k].cash += r.amount;
+    else map[k].fund += r.amount;
+    map[k].total += r.amount;
+  });
+  return Object.values(map).sort((a, b) => a.key.localeCompare(b.key));
+}
+
+function aggregateByPerson() {
+  const map = {};
+  db.records.forEach(r => {
+    if (!map[r.person]) map[r.person] = { cash: 0, fund: 0 };
+    if (r.cat === '现金/存款') map[r.person].cash += r.amount;
+    else map[r.person].fund += r.amount;
+  });
+  return map;
+}
+
+function fmt(n) { return '¥' + Math.round(n).toLocaleString('zh-CN'); }
+function pct(a, b) { return b === 0 ? '0%' : Math.round(a / b * 100) + '%'; }
+
+// ─── Render All ───────────────────────────────────────────────
+function renderAll() {
+  renderMetrics();
+  renderCharts();
+  renderGoals();
+  renderRecords();
+}
+
+function renderMetrics() {
+  const qtrs = aggregateByQuarter();
+  const last = qtrs[qtrs.length - 1] || { cash: 0, fund: 0, total: 0, key: 'Q—' };
+  const prev = qtrs[qtrs.length - 2];
+
+  document.getElementById('m-total').textContent = fmt(last.total);
+  if (prev) {
+    const diff = last.total - prev.total;
+    const el = document.getElementById('m-change');
+    el.textContent = (diff >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(diff)) + ' vs 上季度';
+    el.className = 'metric-sub ' + (diff >= 0 ? 'up' : 'down');
+  }
+  document.getElementById('m-cash').textContent = fmt(last.cash);
+  document.getElementById('m-cash-pct').textContent = '占比 ' + pct(last.cash, last.total);
+  document.getElementById('m-fund').textContent = fmt(last.fund);
+  document.getElementById('m-fund-pct').textContent = '占比 ' + pct(last.fund, last.total);
+  document.getElementById('m-quarter').textContent = last.key;
+  document.getElementById('m-qtotal').textContent = '共 ' + qtrs.length + ' 个季度';
+}
+
+function renderCharts() {
+  const qtrs = aggregateByQuarter();
+  const last = qtrs[qtrs.length - 1] || { cash: 0, fund: 0, total: 0 };
+  const total = last.cash + last.fund || 1;
+  const CASH_COLOR = '#86efac', FUND_COLOR = '#7dd3fc';
+
+  // Pie
+  const pieData = [last.cash, last.fund];
+  document.getElementById('pie-legend').innerHTML =
+    [['现金/存款', CASH_COLOR], ['股票/基金', FUND_COLOR]].map(([l, c], i) =>
+      `<div class="legend-item"><div class="legend-dot" style="background:${c}"></div>${l} ${Math.round(pieData[i]/total*100)}%</div>`
+    ).join('');
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: { labels: ['现金/存款', '股票/基金'], datasets: [{ data: pieData, backgroundColor: [CASH_COLOR, FUND_COLOR], borderWidth: 0, hoverOffset: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false } } }
+  });
+
+  // Trend
+  if (trendChart) trendChart.destroy();
+  const gridColor = 'rgba(255,255,255,0.05)';
+  const tickColor = '#7a7880';
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: qtrs.map(q => q.key),
+      datasets: [
+        { label: '现金/存款', data: qtrs.map(q => q.cash), borderColor: CASH_COLOR, backgroundColor: 'rgba(134,239,172,.08)', tension: .4, fill: true, pointRadius: 4, pointBackgroundColor: CASH_COLOR },
+        { label: '股票/基金', data: qtrs.map(q => q.fund), borderColor: FUND_COLOR, backgroundColor: 'rgba(125,211,252,.06)', tension: .4, fill: true, pointRadius: 4, pointBackgroundColor: FUND_COLOR }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { ticks: { callback: v => '¥' + Math.round(v/10000) + '万', color: tickColor, font: { size: 11 } }, grid: { color: gridColor }, border: { display: false } },
+        x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false }, border: { display: false } }
+      }
+    }
+  });
+
+  // Bar by person
+  const pMap = aggregateByPerson();
+  const persons = Object.keys(pMap).length ? Object.keys(pMap) : ['伴侣A', '伴侣B'];
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: persons,
+      datasets: [
+        { label: '现金/存款', data: persons.map(p => pMap[p]?.cash || 0), backgroundColor: CASH_COLOR + 'cc' },
+        { label: '股票/基金', data: persons.map(p => pMap[p]?.fund || 0), backgroundColor: FUND_COLOR + 'cc' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { stacked: true, ticks: { color: tickColor }, grid: { display: false }, border: { display: false } },
+        y: { stacked: true, ticks: { callback: v => '¥' + Math.round(v/10000) + '万', color: tickColor, font: { size: 11 } }, grid: { color: gridColor }, border: { display: false } }
+      }
+    }
+  });
+}
+
+function renderGoals() {
+  const el = document.getElementById('goals-list');
+  if (!db.goals.length) {
+    el.innerHTML = '<div class="empty">暂无目标，在上方添加你的年度财务目标</div>';
+    return;
+  }
+  el.innerHTML = db.goals.map((g, i) => {
+    const p = Math.min(Math.round(g.current / g.target * 100), 100);
+    const col = p >= 100 ? '#86efac' : p >= 60 ? '#7dd3fc' : '#f0a96a';
+    return `<div class="goal-item">
+      <div class="goal-header">
+        <div>
+          <div class="goal-name">${g.name}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;font-family:var(--mono)">${fmt(g.current)} / ${fmt(g.target)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="goal-pct" style="color:${col}">${p}%</div>
+          <button class="goal-delete" onclick="deleteGoal(${i})" title="删除">×</button>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${p}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderRecords() {
+  const body = document.getElementById('records-body');
+  if (!db.records.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--muted)">暂无记录</td></tr>';
+    return;
+  }
+  const sorted = [...db.records].sort((a, b) => b.month.localeCompare(a.month));
+  body.innerHTML = sorted.map((r, i) => {
+    const isCash = r.cat === '现金/存款';
+    const origIdx = db.records.indexOf(r);
+    return `<tr>
+      <td style="font-family:var(--mono)">${r.month}</td>
+      <td>${r.person}</td>
+      <td><span class="cat-badge ${isCash ? 'cat-cash' : 'cat-fund'}">${r.cat}</span></td>
+      <td class="amount-val">${fmt(r.amount)}</td>
+      <td style="color:var(--muted)">${r.note || '—'}</td>
+      <td><button class="btn-del-record" onclick="deleteRecord(${origIdx})" title="删除">×</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── Actions ──────────────────────────────────────────────────
+async function addRecord() {
+  const month = document.getElementById('r-month').value;
+  const person = document.getElementById('r-person').value;
+  const cat = document.getElementById('r-cat').value;
+  const amount = parseFloat(document.getElementById('r-amount').value);
+  const note = document.getElementById('r-note').value.trim();
+  if (!month || isNaN(amount) || amount <= 0) { toast('请填写月份和金额'); return; }
+  db.records.push({ month, person, cat, amount, note });
+  document.getElementById('r-amount').value = '';
+  document.getElementById('r-note').value = '';
+  renderAll();
+  await saveData();
+}
+
+async function deleteRecord(idx) {
+  if (!confirm('确认删除此条记录？')) return;
+  db.records.splice(idx, 1);
+  renderAll();
+  await saveData();
+}
+
+async function addGoal() {
+  const name = document.getElementById('g-name').value.trim();
+  const target = parseFloat(document.getElementById('g-target').value);
+  const current = parseFloat(document.getElementById('g-current').value);
+  if (!name || isNaN(target) || isNaN(current)) { toast('请填写完整目标信息'); return; }
+  db.goals.push({ name, target, current });
+  document.getElementById('g-name').value = '';
+  document.getElementById('g-target').value = '';
+  document.getElementById('g-current').value = '';
+  renderGoals();
+  await saveData();
+}
+
+async function deleteGoal(idx) {
+  if (!confirm('确认删除此目标？')) return;
+  db.goals.splice(idx, 1);
+  renderGoals();
+  await saveData();
+}
+
+function importCSV(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const lines = e.target.result.split('\n').filter(l => l.trim());
+    let ok = 0, fail = 0;
+    lines.slice(1).forEach(line => {
+      const cols = line.split(',').map(c => c.trim());
+      if (cols.length < 4) { fail++; return; }
+      const [month, person, cat, amtStr, note] = cols;
+      const amount = parseFloat(amtStr);
+      if (!month || !person || !cat || isNaN(amount)) { fail++; return; }
+      db.records.push({ month, person, cat, amount, note: note || '' });
+      ok++;
+    });
+    const el = document.getElementById('import-result');
+    el.style.display = 'block';
+    el.className = 'import-result ' + (fail === 0 ? 'ok' : 'err');
+    el.textContent = `导入完成：${ok} 条成功${fail ? '，' + fail + ' 条格式错误已跳过' : ''}`;
+    input.value = '';
+    renderAll();
+    await saveData();
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function downloadTemplate() {
+  const csv = '月份,记录人,类别,金额,备注\n2025-01,小明,现金/存款,200000,工资存款\n2025-01,小红,股票/基金,80000,基金定投\n2025-02,小明,现金/存款,215000,\n2025-02,小红,股票/基金,85000,\n';
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '家庭财务模板.csv';
+  a.click();
+}
+
+// ─── Utils ────────────────────────────────────────────────────
+function setMonth() {
+  const now = new Date();
+  document.getElementById('r-month').value = now.toISOString().slice(0, 7);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function show(id) { document.getElementById(id).style.display = 'flex'; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+
+// Drag & drop CSV
+const dz = document.getElementById('drop-zone');
+if (dz) {
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--accent)'; });
+  dz.addEventListener('dragleave', () => { dz.style.borderColor = ''; });
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.style.borderColor = '';
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      const input = document.getElementById('csv-file');
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      importCSV(input);
+    }
+  });
+}
+</script>
+</body>
+</html>
